@@ -237,7 +237,7 @@ directory when the schema helpers run.
 For a repository-local benchmark:
 
 ```yaml
-# yaml-language-server: $schema=./schemas/0.6.0/benchmark_schema.json
+# yaml-language-server: $schema=./schemas/0.6.1/benchmark_schema.json
 benchmark:
   smoke-test:
     cases: []
@@ -341,7 +341,7 @@ second. Sync and async functions are both supported. Span duration is measured b
 Create `autobench.yaml`:
 
 ```yaml
-# yaml-language-server: $schema=./schemas/0.6.0/benchmark_schema.json
+# yaml-language-server: $schema=./schemas/0.6.1/benchmark_schema.json
 benchmark:
   text-transform:
     description: Compare deterministic text transformations.
@@ -526,7 +526,7 @@ infrastructure begins.
 Use a file-backed dataset when the benchmark is a maintained regression suite:
 
 ```yaml
-# yaml-language-server: $schema=./schemas/0.6.0/benchmark_schema.json
+# yaml-language-server: $schema=./schemas/0.6.1/benchmark_schema.json
 benchmark:
   support-routing:
     dataset:
@@ -1734,7 +1734,7 @@ is the application-owned adapter; its typed output is the portable evidence boun
 The CLI can pass a human-authored request to the generator:
 
 ```yaml
-# yaml-language-server: $schema=schemas/0.6.0/generation_request_schema.json
+# yaml-language-server: $schema=schemas/0.6.1/generation_request_schema.json
 generation:
   request:
     seed: 17
@@ -3941,7 +3941,7 @@ benchmark = Benchmark("support-agent").instrument_all(
 Or use the YAML DSL:
 
 ```yaml
-# yaml-language-server: $schema=schemas/0.6.0/benchmark_schema.json
+# yaml-language-server: $schema=schemas/0.6.1/benchmark_schema.json
 benchmark:
   support-agent:
     instrumentation:
@@ -4176,7 +4176,7 @@ task module. Rescoring and report replay never mutate the original asset history
 
 | Integration | Discovery | Representations | Default asset families |
 | --- | --- | --- | --- |
-| Pydantic AI `>=2.22,<2.67` | yes | definition + effective | agent, capability, prompt, tool, toolset, output schema, policy |
+| Pydantic AI `>=2.22,<2.79` | yes | definition + effective | agent, capability, prompt, tool, toolset, output schema, policy |
 | OpenAI Python `>=3.0,<4` | yes | effective | prompt, tool, output schema |
 | OpenAI Agents `>=0.19.2,<0.23` | yes | definition | agent, prompt, tool, output schema, guardrail, handoff, policy, toolset |
 | HTTPX `>=0.28,<0.29` | no | none | transport evidence only |
@@ -4561,7 +4561,7 @@ No manual span or metric calls are required. The instrumentor captures:
 The instrumentor composes with user event handlers and Pydantic AI's own
 `Instrumentation` capability. It does not configure, replace, or require
 OpenTelemetry. Autobench supports the audited public integration seam across
-Pydantic AI `>=2.22,<2.67`, with CI targets at 2.22.0, 2.23.0, 2.36.0, and 2.66.0;
+Pydantic AI `>=2.22,<2.79`, with CI targets at 2.22.0, 2.23.0, 2.36.0, 2.66.0, and 2.78.0;
 `InstrumentationManager.check()` reports incompatible
 versions before installing hooks.
 
@@ -4762,7 +4762,7 @@ rather than hand-authored benchmark telemetry.
 Instrumentation belongs to the named benchmark:
 
 ```yaml
-# yaml-language-server: $schema=schemas/0.6.0/benchmark_schema.json
+# yaml-language-server: $schema=schemas/0.6.1/benchmark_schema.json
 benchmark:
   support-agent:
     dataset:
@@ -5508,7 +5508,7 @@ Current compatibility is declared by the installed instrumentors and package ext
 
 | Extra | Supported dependency range | CI targets |
 | --- | --- | --- |
-| `autobench[pydantic-ai]` | Pydantic AI `>=2.22,<2.67` | 2.22.0, 2.23.0, 2.36.0, 2.66.0 |
+| `autobench[pydantic-ai]` | Pydantic AI `>=2.22,<2.79` | 2.22.0, 2.23.0, 2.36.0, 2.66.0, 2.78.0 |
 | `autobench[openai]` | OpenAI Python `>=3.0,<4` | 3.0.0, 3.6.0, 3.27.0, 3.46.0 |
 | `autobench[openai-agents]` | OpenAI Agents `>=0.19.2,<0.23` | 0.22.0 with OpenAI 3 |
 | `autobench[httpx]` | HTTPX `>=0.28,<0.29` | 0.28.1 |
@@ -5788,7 +5788,7 @@ named benchmark:
 ## Complete Authoring Example
 
 ```yaml
-# yaml-language-server: $schema=./schemas/0.6.0/benchmark_schema.json
+# yaml-language-server: $schema=./schemas/0.6.1/benchmark_schema.json
 benchmark:
   support-routing:
     description: Compare current and candidate routing behavior.
@@ -6315,7 +6315,7 @@ Generated datasets use this exact dataset format. Generation itself has two addi
 request is a portable input to an application-owned generator:
 
 ```yaml
-# yaml-language-server: $schema=schemas/0.6.0/generation_request_schema.json
+# yaml-language-server: $schema=schemas/0.6.1/generation_request_schema.json
 generation:
   request:
     seed: 17
@@ -7776,7 +7776,7 @@ python -c "import autobench; print(autobench.__version__)"
 ```
 
 ```yaml
-# yaml-language-server: $schema=./schemas/0.6.0/benchmark_schema.json
+# yaml-language-server: $schema=./schemas/0.6.1/benchmark_schema.json
 ```
 
 Run `autobench validate` and use its file/line diagnostics. Unknown scorer, policy,

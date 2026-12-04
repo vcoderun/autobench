@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.6.1 - 2026-12-04
+
+- The Pydantic AI instrumentation supports Pydantic AI 2.67 through 2.78 (`>=2.22,<2.79`), and CI
+  tests it on 2.78.0 as well. Its instrumentation tests pass on 2.78 unchanged.
+
 ## 0.6.0 - 2026-11-07
 
 - `AssetCandidate` can declare its lineage with `parent_fingerprint`, the content fingerprint of the
