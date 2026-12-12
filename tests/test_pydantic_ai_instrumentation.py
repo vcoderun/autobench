@@ -141,7 +141,7 @@ def test_instrumentor_declares_and_checks_supported_public_capabilities() -> Non
 
     assert compatibility.status is CompatibilityStatus.COMPATIBLE
     assert instrumentor.info.id == "autobench.pydantic_ai"
-    assert instrumentor.info.supported_versions == ">=2.22,<2.79"
+    assert instrumentor.info.supported_versions == ">=2.22,<2.82"
     assert instrumentor.info.capabilities.model_dump(by_alias=True) == {
         "sync": True,
         "async": True,
@@ -170,7 +170,8 @@ def test_instrumentor_declares_and_checks_supported_public_capabilities() -> Non
         ("2.36.0", CompatibilityStatus.COMPATIBLE),
         ("2.66.0", CompatibilityStatus.COMPATIBLE),
         ("2.78.0", CompatibilityStatus.COMPATIBLE),
-        ("2.79.0", CompatibilityStatus.UNSUPPORTED),
+        ("2.81.0", CompatibilityStatus.COMPATIBLE),
+        ("2.82.0", CompatibilityStatus.UNSUPPORTED),
     ],
 )
 def test_instrumentor_enforces_tested_minor_version_boundaries(

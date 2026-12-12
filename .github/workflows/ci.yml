@@ -62,7 +62,8 @@ jobs:
       - run: make examples
 
   python-compatibility:
-    runs-on: ubuntu-latest
+    # The exact patch releases the matrix pins exist for 24.04; ubuntu-latest (26.04) lacks them.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -121,6 +122,9 @@ jobs:
             tests: tests/test_pydantic_ai_instrumentation.py
           - name: pydantic-ai-2.78.0
             package: pydantic-ai-slim==2.78.0
+            tests: tests/test_pydantic_ai_instrumentation.py
+          - name: pydantic-ai-2.81.0
+            package: pydantic-ai-slim==2.81.0
             tests: tests/test_pydantic_ai_instrumentation.py
           - name: openai-3.0.0
             package: openai==3.0.0
