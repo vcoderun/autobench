@@ -62,7 +62,8 @@ jobs:
       - run: make examples
 
   python-compatibility:
-    runs-on: ubuntu-latest
+    # The exact patch releases the matrix pins exist for 24.04; ubuntu-latest (26.04) lacks them.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
