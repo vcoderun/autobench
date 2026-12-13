@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 - 2026-12-13
 
 - Record format 8 shares captured values across an experiment, reuses conversation prefixes,
   and stores trace envelopes and signal bodies once. Readers verify the SHA-256 references and
