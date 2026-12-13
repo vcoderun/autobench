@@ -29,11 +29,10 @@ from autobench.runtime.models import (
 from autobench.runtime.tasks import TaskStatus
 from autobench.tracking import AssetUse, AssetVersion
 
-RECORD_VERSION = 7
+RECORD_VERSION = 8
 """Version of run, experiment and summary records.
 
-Version 7 requires every observation value; writers before Autobench 0.4 dropped null and empty
-values.
+Version 8 shares captured values across an experiment.
 """
 
 
@@ -59,10 +58,18 @@ class RecordLineage(BaseModel):
     source_maps: tuple[str, ...] = ()
 
 
-class RunRecord(BaseModel):
+class VersionedRecord(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     record_version: int = Field(default=RECORD_VERSION, ge=1, le=RECORD_VERSION)
+    compacted_from: int | None = Field(default=None, ge=1, lt=RECORD_VERSION)
+
+    @property
+    def evidence_version(self) -> int:
+        return self.compacted_from or self.record_version
+
+
+class RunRecord(VersionedRecord):
     protocol_version: Literal[1] | None = None
     semantic_registry_version: int | None = Field(default=None, ge=1)
     run_id: str
@@ -148,10 +155,7 @@ class RecordedRunPayloads(BaseModel):
     trace_artifact: ArtifactRef | None = None
 
 
-class ExperimentRecord(BaseModel):
-    model_config = ConfigDict(frozen=True)
-
-    record_version: int = Field(default=RECORD_VERSION, ge=1, le=RECORD_VERSION)
+class ExperimentRecord(VersionedRecord):
     experiment_id: str
     benchmark_id: str
     plan: BenchmarkPlan

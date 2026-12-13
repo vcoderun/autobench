@@ -65,7 +65,7 @@ second. Sync and async functions are both supported. Span duration is measured b
 Create `autobench.yaml`:
 
 ```yaml
-# yaml-language-server: $schema=./schemas/0.6.2/benchmark_schema.json
+# yaml-language-server: $schema=./schemas/0.7.0/benchmark_schema.json
 benchmark:
   text-transform:
     description: Compare deterministic text transformations.
@@ -143,17 +143,19 @@ Autobench renders Rich terminal tables and writes:
 runs/text-transform/
   experiment.yaml
   summary.yaml
+  manifest.yaml
   cases/
     greeting/current/run.yaml
     greeting/proposed/run.yaml
     whitespace/current/run.yaml
     whitespace/proposed/run.yaml
   artifacts/
+    asset-content.sqlite3
 ```
 
-The actual run filenames use stable run IDs inside the case and variant directories. The records
-include the case snapshot, factors, output, observations, score, trace, source hashes, environment,
-and status.
+Each `run.yaml` contains the case snapshot, factors, output, observations, score, trace and
+status. Large captured values share one experiment database. Keep it with the YAML when moving
+the record so replay can verify and resolve references.
 
 ## Replay And Analyze
 

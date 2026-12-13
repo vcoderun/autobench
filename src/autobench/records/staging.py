@@ -75,6 +75,7 @@ from autobench.records.recording import (
     run_record_from_result,
     run_record_to_yaml_view,
     trace_artifact_path,
+    write_published_run,
 )
 from autobench.records.storage import EnvironmentMetadata, ResolvedFileHash, hash_file
 from autobench.records.views import (
@@ -1307,10 +1308,8 @@ class FileRecordSession:
                         trace_artifact=existing.trace_artifact,
                     ),
                 )
-                atomic_write_text(
-                    path,
-                    dump_yaml(run_record_to_yaml_view(updated), schema_name="run_record"),
-                    durability=self.recorder.durability,
+                write_published_run(
+                    updated, path, root=finalizing, durability=self.recorder.durability
                 )
                 run_paths.append(staged.record_path)
             record = experiment_record_from_result(
@@ -1632,11 +1631,7 @@ def finalize_staging(
         for run_record, run_path in zip(ordered_records, ordered_paths, strict=True):
             target = finalizing / run_path
             target.parent.mkdir(parents=True, exist_ok=True)
-            atomic_write_text(
-                target,
-                dump_yaml(run_record_to_yaml_view(run_record), schema_name="run_record"),
-                durability=durability,
-            )
+            write_published_run(run_record, target, root=finalizing, durability=durability)
         write_final_metadata(finalizing, record, durability=durability)
         publish_record_directory(finalizing, output_dir, durability=durability)
         return record

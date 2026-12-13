@@ -193,7 +193,7 @@ benchmark = Benchmark("support-agent").instrument_all(
 Or use the YAML DSL:
 
 ```yaml
-# yaml-language-server: $schema=schemas/0.6.2/benchmark_schema.json
+# yaml-language-server: $schema=schemas/0.7.0/benchmark_schema.json
 benchmark:
   support-agent:
     instrumentation:
@@ -391,6 +391,10 @@ diffs are stored in the experiment-local `artifacts/asset-content.sqlite3` regis
 and schema bodies never appear in manifests. The content-addressed store deduplicates identical
 payloads, performs indexed lookups, and updates transactionally without rewriting the complete
 history. A file lock coordinates manifest updates while SQLite protects registry writes.
+
+The same database has a separate `captured_values` table for format 8 run and trace evidence.
+Replay resolves those values automatically. Asset history lookups still use the versioned
+content and diff references.
 
 Resolve any historical snapshot directly:
 

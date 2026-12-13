@@ -1,5 +1,7 @@
 from __future__ import annotations as _annotations
 
+from copy import deepcopy
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -14,9 +16,11 @@ from autobench.metrics.observations import (
 from autobench.metrics.semantics import Semantic
 from autobench.protocol.traces import Trace
 from autobench.records.artifacts import ArtifactRef
+from autobench.records.references import transform_trace
+from autobench.records.values import read_values
 from autobench.runtime.context import RunContext, SpanKind, SpanRecord
 
-TRACE_RECORD_VERSION = 1
+TRACE_RECORD_VERSION = 2
 
 
 class TraceEnvelope(BaseModel):
@@ -212,12 +216,14 @@ def trace_to_yaml_view(
     if extensions:
         payload["extensions"] = extensions
     return {
-        "record": {"type": "trace", "version": TRACE_RECORD_VERSION},
+        "record": {"type": "trace", "version": 1},
         "trace": payload,
     }
 
 
-def trace_payload_from_yaml_view(raw: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+def trace_payload_from_yaml_view(
+    raw: dict[str, Any], *, root_dir: Path | None = None
+) -> tuple[dict[str, Any], dict[str, Any]]:
     record = raw.get("record")
     payload = (
         raw.get("trace") if isinstance(record, dict) and record.get("type") == "trace" else raw
@@ -226,6 +232,10 @@ def trace_payload_from_yaml_view(raw: dict[str, Any]) -> tuple[dict[str, Any], d
         raise ValueError("trace must be a mapping")
 
     trace_payload = dict(payload)
+    if isinstance(record, dict) and record.get("version") == TRACE_RECORD_VERSION:
+        trace_payload = deepcopy(trace_payload)
+        with read_values(root_dir) as values:
+            transform_trace(trace_payload, values)
     extensions = trace_payload.pop("extensions", {})
     if not isinstance(extensions, dict):
         raise ValueError("trace.extensions must be a mapping")
@@ -240,6 +250,18 @@ def trace_payload_from_yaml_view(raw: dict[str, Any]) -> tuple[dict[str, Any], d
 def trace_yaml_schema() -> dict[str, Any]:
     trace_schema = Trace.model_json_schema(ref_template="#/$defs/{model}")
     definitions = trace_schema.pop("$defs", {})
+    encoded_trace = {
+        "type": "object",
+        "required": ["trace_id"],
+        "properties": {
+            "trace_id": {"type": "string"},
+            "executions": {"type": "array", "items": {"$ref": "#/$defs/ExecutionRef"}},
+            "scopes": {"type": "array", "items": {"$ref": "#/$defs/InstrumentationScope"}},
+            "execution": {"type": ["integer", "null"], "minimum": 0},
+            "signals": {"type": "array", "items": {"type": "object"}},
+            "spans": {"type": "array", "items": {"type": "object"}},
+        },
+    }
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "title": "Autobench ABP Trace YAML",
@@ -251,12 +273,15 @@ def trace_yaml_schema() -> dict[str, Any]:
                 "required": ["type", "version"],
                 "properties": {
                     "type": {"const": "trace"},
-                    "version": {"const": TRACE_RECORD_VERSION},
+                    "version": {"enum": [1, TRACE_RECORD_VERSION]},
                 },
                 "additionalProperties": False,
             },
-            "trace": trace_schema,
+            "trace": {"type": "object"},
         },
+        "if": {"properties": {"record": {"properties": {"version": {"const": 1}}}}},
+        "then": {"properties": {"trace": trace_schema}},
+        "else": {"properties": {"trace": encoded_trace}},
         "$defs": definitions,
         "additionalProperties": False,
     }

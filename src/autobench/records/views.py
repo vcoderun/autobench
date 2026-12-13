@@ -1,5 +1,6 @@
 from __future__ import annotations as _annotations
 
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +23,9 @@ from autobench.records.models import (
     RecordingError,
     RunRecord,
 )
+from autobench.records.references import transform_run
 from autobench.records.storage import EnvironmentMetadata, ResolvedFileHash
+from autobench.records.values import ValueWriter, read_values
 from autobench.runtime.context import SpanRecord
 from autobench.runtime.models import BenchmarkPlan
 from autobench.runtime.traces import (
@@ -121,6 +124,7 @@ def experiment_record_to_yaml_view(record: ExperimentRecord) -> dict[str, Any]:
             "record": {
                 "type": "experiment",
                 "version": record.record_version,
+                "compacted_from": record.compacted_from,
             },
             "experiment": {
                 "id": record.experiment_id,
@@ -217,6 +221,7 @@ def experiment_record_payload_from_yaml_view(raw: dict[str, Any]) -> dict[str, A
     payload = _compact(
         {
             "record_version": record_header.get("version", RECORD_VERSION),
+            "compacted_from": record_header.get("compacted_from"),
             "experiment_id": experiment.get("id"),
             "benchmark_id": benchmark.get("id", experiment.get("benchmark")),
             "plan": plan,
@@ -257,12 +262,15 @@ def experiment_record_payload_from_yaml_view(raw: dict[str, Any]) -> dict[str, A
     return payload
 
 
-def run_record_to_yaml_view(record: RunRecord) -> dict[str, Any]:
+def run_record_to_yaml_view(
+    record: RunRecord, *, values: ValueWriter | None = None
+) -> dict[str, Any]:
     output = _to_serializable(record.task_output)
     payload = {
         "record": {
             "type": "run",
             "version": record.record_version,
+            "compacted_from": record.compacted_from,
         },
         "protocol": _compact(
             {
@@ -319,11 +327,18 @@ def run_record_to_yaml_view(record: RunRecord) -> dict[str, Any]:
         "lineage": None if record.lineage is None else record.lineage.model_dump(mode="json"),
         "extensions": _to_serializable(record.extensions),
     }
+    # Keep captured trace bodies intact, including nulls and empty containers.
+    trace = payload.pop("trace")
     compacted = _compact(payload)
+    if trace:
+        compacted["trace"] = trace
     if record.task_output is not None:
         compacted["output"] = output
     # Factor values are configuration, including nulls and empty containers.
     compacted["variant"] = _variant_view(record)
+    if values is not None:
+        compacted["record"]["encoding"] = "sha256"
+        transform_run(compacted, values)
     return compacted
 
 
@@ -430,11 +445,17 @@ def _file_hashes_payload(raw_files: Any) -> list[dict[str, Any]]:
     ]
 
 
-def run_record_payload_from_yaml_view(raw: dict[str, Any]) -> dict[str, Any]:
+def run_record_payload_from_yaml_view(
+    raw: dict[str, Any], *, root_dir: Path | None = None
+) -> dict[str, Any]:
     record_header = raw.get("record")
     if not isinstance(record_header, dict) or record_header.get("type") != "run":
         return raw
 
+    if record_header.get("version") == 8 and record_header.get("encoding") == "sha256":
+        raw = deepcopy(raw)
+        with read_values(root_dir) as values:
+            transform_run(raw, values)
     run = _require_mapping(raw.get("run"), "run")
     outcome = run.get("outcome", {})
     if outcome is None:
@@ -464,6 +485,7 @@ def run_record_payload_from_yaml_view(raw: dict[str, Any]) -> dict[str, Any]:
     record_version = record_header.get("version", RECORD_VERSION)
     payload: dict[str, Any] = {
         "record_version": record_version,
+        "compacted_from": record_header.get("compacted_from"),
         "protocol_version": protocol.get("version"),
         "semantic_registry_version": protocol.get("semantic_registry"),
         "run_id": run.get("id"),
@@ -505,6 +527,10 @@ def run_record_payload_from_yaml_view(raw: dict[str, Any]) -> dict[str, Any]:
         payload["errors"] = [raw["error"]]
     compacted = _compact(payload)
     compacted["factors"] = payload["factors"]
+    if record_version == 8:
+        for key in ("trace", "task_output"):
+            if payload[key] is not None:
+                compacted[key] = payload[key]
     return compacted
 
 

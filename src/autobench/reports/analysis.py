@@ -100,7 +100,7 @@ def build_source_identity(
 ) -> SourceIdentityReport:
     record = experiment_record
     return SourceIdentityReport(
-        record_version=None if record is None else record.record_version,
+        record_version=None if record is None else record.evidence_version,
         benchmark_id=result.benchmark_id,
         experiment_id=result.experiment_id,
         spec_hash=result.spec_hash,
@@ -1403,7 +1403,9 @@ def _recorded_artifacts(
             continue
         try:
             payload = load_yaml(run_path)
-            record = RunRecord.model_validate(run_record_payload_from_yaml_view(payload))
+            record = RunRecord.model_validate(
+                run_record_payload_from_yaml_view(payload, root_dir=root)
+            )
         except (OSError, RecordingError, SpecLoadError, ValueError):
             continue
         artifacts[record.run_id] = record.artifacts

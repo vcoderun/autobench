@@ -26,7 +26,7 @@ named benchmark:
 ## Complete Authoring Example
 
 ```yaml
-# yaml-language-server: $schema=./schemas/0.6.2/benchmark_schema.json
+# yaml-language-server: $schema=./schemas/0.7.0/benchmark_schema.json
 benchmark:
   support-routing:
     description: Compare current and candidate routing behavior.
@@ -375,14 +375,29 @@ YAML is intended to be shareable and replayable. For that reason:
 
 ## Exported Run Record YAML
 
-Run records are the immutable per-case/per-variant evidence files used by replay. The trace signal
-objects below are abridged; recorded files retain their timestamps, sequence IDs, execution
-references, scope provenance, and captured attributes:
+Run records hold the immutable evidence for each case and variant. In a published version 8
+record, `record.encoding: sha256` identifies encoded evidence fields. A mapping with the single
+key `$blob` in such a field refers to the lowercase SHA-256 digest of a payload in the
+`captured_values` table of `artifacts/asset-content.sqlite3`. Rows store `sha256`, `media_type`
+(`application/json`) and `payload` bytes. Readers verify the digest before decoding.
+
+The root of a stored object is literal. If captured data itself is exactly a mapping with
+the key `$blob`, the writer always stores that mapping, even below 256 bytes. Only its
+children can then contain references. This rule applies recursively, so an application can
+safely capture any reference-shaped object. A nonempty stored list is a pair
+`[previous_digest, item]` with `null` for the first prefix. The final digest identifies the
+entire list. Empty lists and inline lists keep their usual JSON representation.
+
+The trace below is abridged. Indexes into `executions`, `scopes` and `signals` start at zero.
+A span event uses the index of the matching signal. An unmatched imported event uses a blob.
+The observation and signal below share the same value digest (shortened here). External
+`trace.yaml` files use trace format 2 with the same encoding.
 
 ```yaml
 record:
   type: run
-  version: 7
+  version: 8
+  encoding: sha256
 
 protocol:
   name: abp
@@ -435,32 +450,42 @@ metrics:
       semantic: time.latency
       unit: ms
 
+  events:
+    messages.input:
+      id: observation_2
+      name: messages.input
+      kind: event
+      value: {$blob: "a42c..."}
+
 trace:
   protocol: abp
   protocol_version: 1
   trace_id: 70d8f4b6742d412a85cb7a198db07fe1
-  execution:
-    benchmark_id: support-routing
-    experiment_id: exp_support_routing_20260507T120000Z
-    run_id: run_ticket_1_route_v1
-    case_id: ticket_1
-    variant_id: route_v1
+  execution: 0
+  executions:
+    - benchmark_id: support-routing
+      experiment_id: exp_support_routing_20260507T120000Z
+      run_id: run_ticket_1_route_v1
+      case_id: ticket_1
+      variant_id: route_v1
+  scopes:
+    - instrumentor_name: autobench.manual
+      instrumentor_version: 0.5.2
+      package_name: autobench
+      package_version: 0.5.2
+      mechanism: manual
+      layer: application
   root_span_ids: [3f2f6c57b9f56a11]
   spans:
     - span_id: 3f2f6c57b9f56a11
       operation: benchmark.run
       kind: task
-      scope:
-        instrumentor_name: autobench.manual
-        instrumentor_version: 0.5.2
-        package_name: autobench
-        package_version: 0.5.2
-        mechanism: manual
-        layer: application
+      execution: 0
+      scope: 0
       status: ok
       end_reason: completed
       measurements: []
-      events: []
+      events: [{signal: 1}]
       links: []
       references: []
       partial: false
@@ -469,12 +494,22 @@ trace:
   diagnostics: []
   signals:
     - type: span_start
+      execution: 0
+      scope: 0
       protocol: abp
       protocol_version: 1
       span_id: 3f2f6c57b9f56a11
       operation: benchmark.run
       kind: task
+    - type: event
+      execution: 0
+      scope: 0
+      span_id: 3f2f6c57b9f56a11
+      name: messages.input
+      body: {$blob: "a42c..."}
     - type: span_end
+      execution: 0
+      scope: 0
       protocol: abp
       protocol_version: 1
       span_id: 3f2f6c57b9f56a11
@@ -553,7 +588,7 @@ Generated datasets use this exact dataset format. Generation itself has two addi
 request is a portable input to an application-owned generator:
 
 ```yaml
-# yaml-language-server: $schema=schemas/0.6.2/generation_request_schema.json
+# yaml-language-server: $schema=schemas/0.7.0/generation_request_schema.json
 generation:
   request:
     seed: 17
@@ -686,7 +721,7 @@ Experiment records keep replay data structured, but the outer shape stays readab
 ```yaml
 record:
   type: experiment
-  version: 7
+  version: 8
 
 experiment:
   id: exp_support_routing_20260507T120000Z
@@ -767,6 +802,11 @@ files:
     bytes: 2148
     kind: experiment
     identity: exp_support_routing_20260507T120000Z
+  - path: artifacts/asset-content.sqlite3
+    sha256: 0539...
+    bytes: 12288
+    kind: artifact
+    identity: artifacts/asset-content.sqlite3
   - path: cases/ticket_1/route_v1/run.yaml
     sha256: 2c91...
     bytes: 4892

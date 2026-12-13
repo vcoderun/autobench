@@ -338,6 +338,10 @@ experiment = load_experiment_record(record_dir)
 run = load_run_record(record_dir / experiment.run_paths[0], root_dir=record_dir)
 ```
 
+`load_run_record` verifies and expands format 8 value references, including those in external
+traces. If you parse a published YAML mapping directly, pass `root_dir=record_dir` to
+`run_record_payload_from_yaml_view` so it can find the shared database.
+
 ## Reports And Exports
 
 ```python

@@ -103,7 +103,9 @@ def dump_yaml(
 ) -> str:
     rendered = yaml.dump(
         value,
-        Dumper=_DslDumper,
+        # Staging rewrites the entire plan and registry at every checkpoint.
+        # Use PyYAML's native emitter when available for this internal file.
+        Dumper=getattr(yaml, "CSafeDumper", _DslDumper) if schema_name == "staging" else _DslDumper,
         sort_keys=False,
         allow_unicode=False,
         default_flow_style=False,
@@ -184,6 +186,8 @@ def record_schema(schema_name: str) -> SchemaDocument:
             "properties": {
                 "type": {"const": record_type},
                 "version": {"type": "integer", "minimum": 1},
+                "compacted_from": {"type": "integer", "minimum": 1},
+                "encoding": {"const": "sha256"},
             },
             "additionalProperties": False,
         }

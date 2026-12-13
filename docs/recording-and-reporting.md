@@ -42,10 +42,44 @@ Each manifest entry records the relative path, SHA-256 hash, byte count, file ki
 identity of one file. The manifest excludes itself to avoid a recursive hash. Replay validates the
 manifest before loading runs, so changed, missing, or unexpected payloads fail explicitly.
 
-Asset manifests contain identity, lineage, hashes, changed fields, and content references. The
-versioned prompt/tool/schema snapshots and readable diffs live in the single experiment-local,
-content-addressed `artifacts/asset-content.sqlite3` registry. Resolve them with
-`load_asset_content(...)` and `load_asset_diff(...)`.
+Asset manifests contain identity, lineage, hashes, changed fields, and content references.
+Follow each asset's `content_ref` or `diff_ref` with `load_asset_content(...)` or
+`load_asset_diff(...)`. One-shot recording puts asset snapshots in
+`artifacts/asset-content.sqlite3`. Incremental recording keeps the asset databases committed
+with individual runs.
+
+### Shared captured values
+
+Published format 8 records use the `captured_values` table in
+`artifacts/asset-content.sqlite3` across all cases and variants. Keep this file with the YAML.
+The writer stores captured JSON values of **256 UTF-8 bytes or more** by SHA-256. This includes
+messages, tool results, reasoning items, system prompts, tool definitions and output schemas.
+The threshold applies to the compact JSON representation before replacing children. Smaller
+values can stay inline. Event bodies and event observation values always use references.
+
+A growing list shares each stored prefix with later requests. A new message adds its content
+and a link to the previous prefix. Trace spans refer back to their signals, and each distinct
+execution and instrumentation scope has a local index. Replay verifies the bytes against their
+hashes and restores the original lists, event bodies and envelopes. See the
+[YAML format](yaml-spec.md#exported-run-record-yaml) for the wire representation.
+
+This sharing happens at publication. Staging snapshots remain independently recoverable.
+Capture policies still determine which values reach the recorder. A digest does not redact
+the content stored in SQLite.
+
+### Compact an older record
+
+```bash
+autobench records compact runs/support-routing
+```
+
+Reading versions 1 through 7 requires no migration. This optional command prints the total
+file bytes before and after conversion. It checks the original manifest when present, writes
+a sibling copy, reads back each converted run and verifies the experiment before atomically
+exchanging directories. Leave room for both copies. Interruption can leave a hidden sibling,
+but the requested path names a complete record. The command requires directory exchange
+support on macOS or Linux and rejects symbolic links. Running it on version 8 leaves files
+unchanged. Reports and telemetry keep the original evidence version from `record.compacted_from`.
 
 ## Incremental Durable Recording
 

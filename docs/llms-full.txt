@@ -237,7 +237,7 @@ directory when the schema helpers run.
 For a repository-local benchmark:
 
 ```yaml
-# yaml-language-server: $schema=./schemas/0.6.2/benchmark_schema.json
+# yaml-language-server: $schema=./schemas/0.7.0/benchmark_schema.json
 benchmark:
   smoke-test:
     cases: []
@@ -341,7 +341,7 @@ second. Sync and async functions are both supported. Span duration is measured b
 Create `autobench.yaml`:
 
 ```yaml
-# yaml-language-server: $schema=./schemas/0.6.2/benchmark_schema.json
+# yaml-language-server: $schema=./schemas/0.7.0/benchmark_schema.json
 benchmark:
   text-transform:
     description: Compare deterministic text transformations.
@@ -419,17 +419,19 @@ Autobench renders Rich terminal tables and writes:
 runs/text-transform/
   experiment.yaml
   summary.yaml
+  manifest.yaml
   cases/
     greeting/current/run.yaml
     greeting/proposed/run.yaml
     whitespace/current/run.yaml
     whitespace/proposed/run.yaml
   artifacts/
+    asset-content.sqlite3
 ```
 
-The actual run filenames use stable run IDs inside the case and variant directories. The records
-include the case snapshot, factors, output, observations, score, trace, source hashes, environment,
-and status.
+Each `run.yaml` contains the case snapshot, factors, output, observations, score, trace and
+status. Large captured values share one experiment database. Keep it with the YAML when moving
+the record so replay can verify and resolve references.
 
 ## Replay And Analyze
 
@@ -526,7 +528,7 @@ infrastructure begins.
 Use a file-backed dataset when the benchmark is a maintained regression suite:
 
 ```yaml
-# yaml-language-server: $schema=./schemas/0.6.2/benchmark_schema.json
+# yaml-language-server: $schema=./schemas/0.7.0/benchmark_schema.json
 benchmark:
   support-routing:
     dataset:
@@ -1734,7 +1736,7 @@ is the application-owned adapter; its typed output is the portable evidence boun
 The CLI can pass a human-authored request to the generator:
 
 ```yaml
-# yaml-language-server: $schema=schemas/0.6.2/generation_request_schema.json
+# yaml-language-server: $schema=schemas/0.7.0/generation_request_schema.json
 generation:
   request:
     seed: 17
@@ -2645,10 +2647,44 @@ Each manifest entry records the relative path, SHA-256 hash, byte count, file ki
 identity of one file. The manifest excludes itself to avoid a recursive hash. Replay validates the
 manifest before loading runs, so changed, missing, or unexpected payloads fail explicitly.
 
-Asset manifests contain identity, lineage, hashes, changed fields, and content references. The
-versioned prompt/tool/schema snapshots and readable diffs live in the single experiment-local,
-content-addressed `artifacts/asset-content.sqlite3` registry. Resolve them with
-`load_asset_content(...)` and `load_asset_diff(...)`.
+Asset manifests contain identity, lineage, hashes, changed fields, and content references.
+Follow each asset's `content_ref` or `diff_ref` with `load_asset_content(...)` or
+`load_asset_diff(...)`. One-shot recording puts asset snapshots in
+`artifacts/asset-content.sqlite3`. Incremental recording keeps the asset databases committed
+with individual runs.
+
+### Shared captured values
+
+Published format 8 records use the `captured_values` table in
+`artifacts/asset-content.sqlite3` across all cases and variants. Keep this file with the YAML.
+The writer stores captured JSON values of **256 UTF-8 bytes or more** by SHA-256. This includes
+messages, tool results, reasoning items, system prompts, tool definitions and output schemas.
+The threshold applies to the compact JSON representation before replacing children. Smaller
+values can stay inline. Event bodies and event observation values always use references.
+
+A growing list shares each stored prefix with later requests. A new message adds its content
+and a link to the previous prefix. Trace spans refer back to their signals, and each distinct
+execution and instrumentation scope has a local index. Replay verifies the bytes against their
+hashes and restores the original lists, event bodies and envelopes. See the
+[YAML format](yaml-spec.md#exported-run-record-yaml) for the wire representation.
+
+This sharing happens at publication. Staging snapshots remain independently recoverable.
+Capture policies still determine which values reach the recorder. A digest does not redact
+the content stored in SQLite.
+
+### Compact an older record
+
+```bash
+autobench records compact runs/support-routing
+```
+
+Reading versions 1 through 7 requires no migration. This optional command prints the total
+file bytes before and after conversion. It checks the original manifest when present, writes
+a sibling copy, reads back each converted run and verifies the experiment before atomically
+exchanging directories. Leave room for both copies. Interruption can leave a hidden sibling,
+but the requested path names a complete record. The command requires directory exchange
+support on macOS or Linux and rejects symbolic links. Running it on version 8 leaves files
+unchanged. Reports and telemetry keep the original evidence version from `record.compacted_from`.
 
 ## Incremental Durable Recording
 
@@ -3941,7 +3977,7 @@ benchmark = Benchmark("support-agent").instrument_all(
 Or use the YAML DSL:
 
 ```yaml
-# yaml-language-server: $schema=schemas/0.6.2/benchmark_schema.json
+# yaml-language-server: $schema=schemas/0.7.0/benchmark_schema.json
 benchmark:
   support-agent:
     instrumentation:
@@ -4139,6 +4175,10 @@ diffs are stored in the experiment-local `artifacts/asset-content.sqlite3` regis
 and schema bodies never appear in manifests. The content-addressed store deduplicates identical
 payloads, performs indexed lookups, and updates transactionally without rewriting the complete
 history. A file lock coordinates manifest updates while SQLite protects registry writes.
+
+The same database has a separate `captured_values` table for format 8 run and trace evidence.
+Replay resolves those values automatically. Asset history lookups still use the versioned
+content and diff references.
 
 Resolve any historical snapshot directly:
 
@@ -4762,7 +4802,7 @@ rather than hand-authored benchmark telemetry.
 Instrumentation belongs to the named benchmark:
 
 ```yaml
-# yaml-language-server: $schema=schemas/0.6.2/benchmark_schema.json
+# yaml-language-server: $schema=schemas/0.7.0/benchmark_schema.json
 benchmark:
   support-agent:
     dataset:
@@ -5788,7 +5828,7 @@ named benchmark:
 ## Complete Authoring Example
 
 ```yaml
-# yaml-language-server: $schema=./schemas/0.6.2/benchmark_schema.json
+# yaml-language-server: $schema=./schemas/0.7.0/benchmark_schema.json
 benchmark:
   support-routing:
     description: Compare current and candidate routing behavior.
@@ -6137,14 +6177,29 @@ YAML is intended to be shareable and replayable. For that reason:
 
 ## Exported Run Record YAML
 
-Run records are the immutable per-case/per-variant evidence files used by replay. The trace signal
-objects below are abridged; recorded files retain their timestamps, sequence IDs, execution
-references, scope provenance, and captured attributes:
+Run records hold the immutable evidence for each case and variant. In a published version 8
+record, `record.encoding: sha256` identifies encoded evidence fields. A mapping with the single
+key `$blob` in such a field refers to the lowercase SHA-256 digest of a payload in the
+`captured_values` table of `artifacts/asset-content.sqlite3`. Rows store `sha256`, `media_type`
+(`application/json`) and `payload` bytes. Readers verify the digest before decoding.
+
+The root of a stored object is literal. If captured data itself is exactly a mapping with
+the key `$blob`, the writer always stores that mapping, even below 256 bytes. Only its
+children can then contain references. This rule applies recursively, so an application can
+safely capture any reference-shaped object. A nonempty stored list is a pair
+`[previous_digest, item]` with `null` for the first prefix. The final digest identifies the
+entire list. Empty lists and inline lists keep their usual JSON representation.
+
+The trace below is abridged. Indexes into `executions`, `scopes` and `signals` start at zero.
+A span event uses the index of the matching signal. An unmatched imported event uses a blob.
+The observation and signal below share the same value digest (shortened here). External
+`trace.yaml` files use trace format 2 with the same encoding.
 
 ```yaml
 record:
   type: run
-  version: 7
+  version: 8
+  encoding: sha256
 
 protocol:
   name: abp
@@ -6197,32 +6252,42 @@ metrics:
       semantic: time.latency
       unit: ms
 
+  events:
+    messages.input:
+      id: observation_2
+      name: messages.input
+      kind: event
+      value: {$blob: "a42c..."}
+
 trace:
   protocol: abp
   protocol_version: 1
   trace_id: 70d8f4b6742d412a85cb7a198db07fe1
-  execution:
-    benchmark_id: support-routing
-    experiment_id: exp_support_routing_20260507T120000Z
-    run_id: run_ticket_1_route_v1
-    case_id: ticket_1
-    variant_id: route_v1
+  execution: 0
+  executions:
+    - benchmark_id: support-routing
+      experiment_id: exp_support_routing_20260507T120000Z
+      run_id: run_ticket_1_route_v1
+      case_id: ticket_1
+      variant_id: route_v1
+  scopes:
+    - instrumentor_name: autobench.manual
+      instrumentor_version: 0.5.2
+      package_name: autobench
+      package_version: 0.5.2
+      mechanism: manual
+      layer: application
   root_span_ids: [3f2f6c57b9f56a11]
   spans:
     - span_id: 3f2f6c57b9f56a11
       operation: benchmark.run
       kind: task
-      scope:
-        instrumentor_name: autobench.manual
-        instrumentor_version: 0.5.2
-        package_name: autobench
-        package_version: 0.5.2
-        mechanism: manual
-        layer: application
+      execution: 0
+      scope: 0
       status: ok
       end_reason: completed
       measurements: []
-      events: []
+      events: [{signal: 1}]
       links: []
       references: []
       partial: false
@@ -6231,12 +6296,22 @@ trace:
   diagnostics: []
   signals:
     - type: span_start
+      execution: 0
+      scope: 0
       protocol: abp
       protocol_version: 1
       span_id: 3f2f6c57b9f56a11
       operation: benchmark.run
       kind: task
+    - type: event
+      execution: 0
+      scope: 0
+      span_id: 3f2f6c57b9f56a11
+      name: messages.input
+      body: {$blob: "a42c..."}
     - type: span_end
+      execution: 0
+      scope: 0
       protocol: abp
       protocol_version: 1
       span_id: 3f2f6c57b9f56a11
@@ -6315,7 +6390,7 @@ Generated datasets use this exact dataset format. Generation itself has two addi
 request is a portable input to an application-owned generator:
 
 ```yaml
-# yaml-language-server: $schema=schemas/0.6.2/generation_request_schema.json
+# yaml-language-server: $schema=schemas/0.7.0/generation_request_schema.json
 generation:
   request:
     seed: 17
@@ -6448,7 +6523,7 @@ Experiment records keep replay data structured, but the outer shape stays readab
 ```yaml
 record:
   type: experiment
-  version: 7
+  version: 8
 
 experiment:
   id: exp_support_routing_20260507T120000Z
@@ -6529,6 +6604,11 @@ files:
     bytes: 2148
     kind: experiment
     identity: exp_support_routing_20260507T120000Z
+  - path: artifacts/asset-content.sqlite3
+    sha256: 0539...
+    bytes: 12288
+    kind: artifact
+    identity: artifacts/asset-content.sqlite3
   - path: cases/ticket_1/route_v1/run.yaml
     sha256: 2c91...
     bytes: 4892
@@ -6993,6 +7073,10 @@ experiment = load_experiment_record(record_dir)
 run = load_run_record(record_dir / experiment.run_paths[0], root_dir=record_dir)
 ```
 
+`load_run_record` verifies and expands format 8 value references, including those in external
+traces. If you parse a published YAML mapping directly, pass `root_dir=record_dir` to
+`run_record_payload_from_yaml_view` so it can find the shared database.
+
 ## Reports And Exports
 
 ```python
@@ -7206,6 +7290,7 @@ file exports instead of raw terminal output.
 | `validate` | No | benchmark YAML | Resolve and validate the planned matrix |
 | `dataset generate` | Yes | generator target + request YAML | Prepare and freeze generated cases before planning |
 | `run` | Yes | benchmark YAML | Execute, record, and render an experiment |
+| `records compact` | No | record directory | Upgrade a published experiment in place |
 | `replay` | No | record directory | Reconstruct recorded results |
 | `report` | No | record directory | Render Rich analysis or publish Markdown |
 | `compare` | No | record directory | Compare two variants without causal claims |
@@ -7314,6 +7399,17 @@ matrix completed. Finalization does not delete the source staging directory.
 
 `archive` and `discard` are separate operations. `discard` requires `--yes` and first verifies that
 the path is an Autobench staging directory. A symlink or arbitrary directory is rejected.
+
+## Compact a record
+
+```bash
+autobench records compact runs/routing-42
+```
+
+The command upgrades an older experiment to format 8 and prints the size in bytes before
+and after. It builds and verifies a temporary copy alongside the original, then exchanges
+the directories atomically. See [storage and platform requirements](recording-and-reporting.md#compact-an-older-record).
+Older records also replay directly.
 
 ## Replay
 
@@ -7776,7 +7872,7 @@ python -c "import autobench; print(autobench.__version__)"
 ```
 
 ```yaml
-# yaml-language-server: $schema=./schemas/0.6.2/benchmark_schema.json
+# yaml-language-server: $schema=./schemas/0.7.0/benchmark_schema.json
 ```
 
 Run `autobench validate` and use its file/line diagnostics. Unknown scorer, policy,

@@ -63,7 +63,7 @@ def export_records(
         {
             "service.name": settings.service_name,
             "autobench.protocol": "abp",
-            "autobench.record.version": experiment.record_version,
+            "autobench.record.version": experiment.evidence_version,
         }
     )
     if settings.service_namespace is not None:
@@ -149,7 +149,7 @@ def export_records(
     return OTLPExportResult(
         experiment_id=experiment.experiment_id,
         benchmark_id=experiment.benchmark_id,
-        record_version=experiment.record_version,
+        record_version=experiment.evidence_version,
         run_count=len(runs),
         trace_count=len(traces),
         abp_span_count=sum(len(trace.spans) for trace in traces),
@@ -433,7 +433,7 @@ def _experiment_attributes(experiment: ExperimentRecord) -> OTelAttributes:
     attributes: OTelAttributes = {
         "autobench.experiment.id": experiment.experiment_id,
         "autobench.benchmark.id": experiment.benchmark_id,
-        "autobench.record.version": experiment.record_version,
+        "autobench.record.version": experiment.evidence_version,
         "autobench.experiment.status": experiment.termination.status.value,
         "autobench.experiment.partial": experiment.termination.partial,
         "autobench.experiment.cross_run_derivation_complete": (
@@ -483,7 +483,7 @@ def _run_identity_attributes(
         "autobench.run.id": run.run_id,
         "autobench.case.id": run.case_id,
         "autobench.variant.id": run.variant_id,
-        "autobench.record.version": run.record_version,
+        "autobench.record.version": run.evidence_version,
     }
 
 

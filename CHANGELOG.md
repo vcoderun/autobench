@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 - 2026-12-13
+
+- Record format 8 shares captured values across an experiment, reuses conversation prefixes,
+  and stores trace envelopes and signal bodies once. Readers verify the SHA-256 references and
+  continue to load earlier records. Use `autobench records compact <dir>` to upgrade an existing
+  experiment in place and see its size before and after.
 
 ## 0.6.2 - 2026-12-13
 

@@ -9,7 +9,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from autobench.errors import ErrorRecord
-from autobench.io import dump_yaml
+from autobench.io import dump_yaml, load_yaml
 from autobench.metrics.semantics import DEFAULT_SEMANTIC_REGISTRY
 from autobench.protocol.traces import Trace
 from autobench.records.artifacts import ArtifactRef, ArtifactSource
@@ -21,6 +21,7 @@ from autobench.records.files import (
     build_manifest,
     create_temporary_record_directory,
     hash_and_size,
+    normalize_logical_path,
     publish_record_directory,
     remove_temporary_record_directory,
     validate_logical_targets,
@@ -35,7 +36,9 @@ from autobench.records.models import (
     ReplayKind,
     RunRecord,
 )
+from autobench.records.references import transform_trace
 from autobench.records.storage import EnvironmentMetadata, hash_file
+from autobench.records.values import CONTENT_PATH, write_values
 from autobench.records.views import (
     experiment_record_payload_from_yaml_view,
     experiment_record_to_yaml_view,
@@ -45,7 +48,7 @@ from autobench.records.views import (
     run_record_to_yaml_view,
 )
 from autobench.runtime.models import ExperimentResult, ExperimentTermination, RunResult
-from autobench.runtime.traces import trace_to_yaml_view, trace_yaml_schema
+from autobench.runtime.traces import TRACE_RECORD_VERSION, trace_to_yaml_view, trace_yaml_schema
 from autobench.tracking import TrackingRegistry, track
 
 TRACE_ARTIFACT_MEDIA_TYPE = "application/vnd.autobench.abp-trace+yaml"
@@ -86,7 +89,7 @@ def record_experiment(
                 staging / "assets",
                 asset_ids=persisted_asset_ids,
                 versions=[version for run in result.runs for version in run.asset_versions],
-                content_path=artifacts_dir / "asset-content.sqlite3",
+                content_path=staging / CONTENT_PATH,
                 root_dir=staging,
             )
 
@@ -99,14 +102,10 @@ def record_experiment(
                 semantic_registry_version=result.semantic_registry.version,
                 trace_inline_limit_bytes=trace_inline_limit_bytes,
                 durability=durability,
+                defer_trace_write=True,
             )
             run_path = case_run_record_path(staging, run)
-            _write_yaml(
-                run_record_to_yaml_view(run_record),
-                run_path,
-                schema_name="run_record",
-                durability=durability,
-            )
+            write_published_run(run_record, run_path, root=staging, durability=durability)
             run_paths.append(run_path.relative_to(staging).as_posix())
 
         termination = _recorded_termination(result)
@@ -171,6 +170,7 @@ def run_record_from_result(
     durability: RecordDurability = "atomic",
     recorded_payloads: RecordedRunPayloads | None = None,
     prepared_artifacts: Mapping[str, Path] | None = None,
+    defer_trace_write: bool = False,
 ) -> RunRecord:
     if trace_inline_limit_bytes < 1:
         raise ValueError("trace_inline_limit_bytes must be at least 1")
@@ -202,6 +202,7 @@ def run_record_from_result(
             root_dir=root_dir,
             run_id=run.run_id,
             inline_limit_bytes=trace_inline_limit_bytes,
+            defer_write=defer_trace_write,
             durability=durability,
         )
     else:
@@ -268,6 +269,7 @@ def _record_trace(
     root_dir: Path,
     run_id: str,
     inline_limit_bytes: int,
+    defer_write: bool,
     durability: RecordDurability,
 ) -> tuple[Trace | None, ArtifactRef | None]:
     if trace is None or _trace_size(trace) <= inline_limit_bytes:
@@ -275,15 +277,16 @@ def _record_trace(
     path = trace_artifact_path(artifacts_dir, run_id=run_id)
     if path.exists():
         raise RecordingError(f"Trace artifact already exists: {path}")
-    _write_yaml(
-        trace_to_yaml_view(trace),
-        path,
-        schema_name="trace",
-        schema=trace_yaml_schema(),
-        durability=durability,
-    )
+    if not defer_write:
+        _write_yaml(
+            trace_to_yaml_view(trace),
+            path,
+            schema_name="trace",
+            schema=trace_yaml_schema(),
+            durability=durability,
+        )
     return (
-        None,
+        trace if defer_write else None,
         ArtifactRef(
             id="abp_trace",
             name="ABP trace",
@@ -297,6 +300,29 @@ def _record_trace(
             },
         ),
     )
+
+
+def write_published_run(
+    record: RunRecord, path: Path, *, root: Path, durability: RecordDurability = "atomic"
+) -> None:
+    """Publish a new, recovered or upgraded run into a private experiment directory."""
+    record = record.model_copy(update={"record_version": RECORD_VERSION})
+    with write_values(root) as values:
+        if record.trace_artifact is not None:
+            target = root / normalize_logical_path(str(record.trace_artifact.value))
+            # Staging keeps each committed snapshot independently recoverable.
+            view = load_yaml(target) if record.trace is None else trace_to_yaml_view(record.trace)
+            transform_trace(view["trace"], values)
+            view["record"]["version"] = TRACE_RECORD_VERSION
+            _write_yaml(
+                view,
+                target,
+                schema_name="trace",
+                schema=trace_yaml_schema(),
+                durability=durability,
+            )
+        run_view = run_record_to_yaml_view(record, values=values)
+    _write_yaml(run_view, path, schema_name="run_record", durability=durability)
 
 
 def _trace_size(trace: Trace) -> int:
@@ -550,4 +576,5 @@ __all__ = (
     "run_record_from_result",
     "run_record_to_yaml_view",
     "trace_artifact_path",
+    "write_published_run",
 )
