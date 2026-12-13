@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Record format 8 shares captured values across an experiment, reuses conversation prefixes,
+  and stores trace envelopes and signal bodies once. Readers verify the SHA-256 references and
+  continue to load earlier records. Use `autobench records compact <dir>` to upgrade an existing
+  experiment in place and see its size before and after.
+
 ## 0.6.2 - 2026-12-13
 
 - The Pydantic AI instrumentation supports Pydantic AI 2.79 through 2.81 too (`>=2.22,<2.82`), and

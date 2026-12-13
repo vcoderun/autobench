@@ -131,7 +131,7 @@ async def test_record_experiment_writes_successful_and_failed_run_records(
     assert failed.observations
     assert failed.spans[0].name == "task"
     raw_failed = load_yaml(record_dir / "cases" / "case_fail" / "variant_1" / "run.yaml")
-    assert raw_failed["record"] == {"type": "run", "version": RECORD_VERSION}
+    assert raw_failed["record"] == {"type": "run", "version": RECORD_VERSION, "encoding": "sha256"}
     assert raw_failed["run"]["outcome"]["task"] == "failed"
     assert raw_failed["variant"]["factors"]["model"]["value"] == "demo-model"
     assert raw_failed["metrics"]["factors"]["model"]["semantic"] == Semantic.LLM_MODEL_NAME
@@ -1304,6 +1304,9 @@ def test_cli_replay_prints_recorded_summary(tmp_path: Path) -> None:
     assert result.exit_code == 0
     assert "Replay Loaded" in result.output
     assert "cli-replay" in result.output
+    compacted = runner.invoke(cli, ["records", "compact", str(record_dir)])
+    assert compacted.exit_code == 0, compacted.output
+    assert runner.invoke(cli, ["replay", str(record_dir)]).output == result.output
     assert "Runs" in result.output
 
 

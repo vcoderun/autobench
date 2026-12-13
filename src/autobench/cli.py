@@ -34,6 +34,7 @@ from autobench.errors import (
 )
 from autobench.exporters.otlp import OTLPSettings, export_record_otlp
 from autobench.instrumentation import InstrumentationError, instrumentor_statuses
+from autobench.records.compact import compact_record
 from autobench.records.recording import RecordingError
 from autobench.records.replay import load_experiment_record, replay_experiment
 from autobench.records.staging import (
@@ -754,6 +755,22 @@ def instrumentation_trace(run_dir: Path) -> None:
     """Summarize ABP traces from recorded evidence without optional SDK imports."""
 
     render_trace_summary(_console, replay_experiment(run_dir))
+
+
+@cli.group("records")
+def records() -> None:
+    """Manage published experiment records."""
+
+
+@records.command("compact")
+@click.argument("run_dir", type=click.Path(exists=True, file_okay=False, path_type=Path))
+def records_compact(run_dir: Path) -> None:
+    """Upgrade a record in place and show the change in size."""
+    try:
+        before, after = compact_record(run_dir)
+    except (AutobenchError, OSError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(f"Before: {before} bytes. After: {after} bytes.")
 
 
 @cli.group("recording")

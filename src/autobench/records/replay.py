@@ -63,11 +63,11 @@ def load_experiment_record(run_dir: Path) -> ExperimentRecord:
 
 
 def load_run_record(path: Path, *, root_dir: Path | None = None) -> RunRecord:
+    active_root = _record_root(path) if root_dir is None else root_dir
     raw = load_yaml(path)
     if isinstance(raw, dict):
-        raw = run_record_payload_from_yaml_view(raw)
+        raw = run_record_payload_from_yaml_view(raw, root_dir=active_root)
     record = RunRecord.model_validate(raw)
-    active_root = _record_root(path) if root_dir is None else root_dir
     resolved_root = active_root.resolve()
     for artifact in record.artifacts:
         if artifact.sha256 is None or artifact.byte_count is None:
@@ -97,7 +97,7 @@ def load_run_record(path: Path, *, root_dir: Path | None = None) -> RunRecord:
     if not isinstance(trace_raw, dict):
         raise ReplayError(f"Trace artifact must contain a mapping: {artifact_path}")
     try:
-        trace_payload, extensions = trace_payload_from_yaml_view(trace_raw)
+        trace_payload, extensions = trace_payload_from_yaml_view(trace_raw, root_dir=active_root)
         trace = Trace.model_validate(trace_payload)
     except (TypeError, ValueError) as exc:
         raise ReplayError(f"Invalid trace artifact: {artifact_path}") from exc
@@ -227,7 +227,7 @@ def replay_extraction(
                 parent_run_id=record.run_id,
                 processor=extractor.name,
                 processor_version=extractor.version,
-                source_record_version=record.record_version,
+                source_record_version=record.evidence_version,
                 source_protocol_version=record.protocol_version,
                 source_semantic_registry_version=record.semantic_registry_version,
             ),
@@ -324,7 +324,7 @@ def replay_canonicalization(
                 parent_run_id=record.run_id,
                 processor="autobench.source-map",
                 processor_version="1",
-                source_record_version=record.record_version,
+                source_record_version=record.evidence_version,
                 source_protocol_version=record.protocol_version,
                 source_semantic_registry_version=record.semantic_registry_version,
                 source_maps=map_versions,

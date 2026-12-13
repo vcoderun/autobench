@@ -10,6 +10,7 @@ file exports instead of raw terminal output.
 | `validate` | No | benchmark YAML | Resolve and validate the planned matrix |
 | `dataset generate` | Yes | generator target + request YAML | Prepare and freeze generated cases before planning |
 | `run` | Yes | benchmark YAML | Execute, record, and render an experiment |
+| `records compact` | No | record directory | Upgrade a published experiment in place |
 | `replay` | No | record directory | Reconstruct recorded results |
 | `report` | No | record directory | Render Rich analysis or publish Markdown |
 | `compare` | No | record directory | Compare two variants without causal claims |
@@ -118,6 +119,17 @@ matrix completed. Finalization does not delete the source staging directory.
 
 `archive` and `discard` are separate operations. `discard` requires `--yes` and first verifies that
 the path is an Autobench staging directory. A symlink or arbitrary directory is rejected.
+
+## Compact a record
+
+```bash
+autobench records compact runs/routing-42
+```
+
+The command upgrades an older experiment to format 8 and prints the size in bytes before
+and after. It builds and verifies a temporary copy alongside the original, then exchanges
+the directories atomically. See [storage and platform requirements](recording-and-reporting.md#compact-an-older-record).
+Older records also replay directly.
 
 ## Replay
 

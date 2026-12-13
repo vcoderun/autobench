@@ -184,6 +184,8 @@ def record_schema(schema_name: str) -> SchemaDocument:
             "properties": {
                 "type": {"const": record_type},
                 "version": {"type": "integer", "minimum": 1},
+                "compacted_from": {"type": "integer", "minimum": 1},
+                "encoding": {"const": "sha256"},
             },
             "additionalProperties": False,
         }

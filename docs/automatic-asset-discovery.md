@@ -392,6 +392,10 @@ and schema bodies never appear in manifests. The content-addressed store dedupli
 payloads, performs indexed lookups, and updates transactionally without rewriting the complete
 history. A file lock coordinates manifest updates while SQLite protects registry writes.
 
+The same database has a separate `captured_values` table for format 8 run and trace evidence.
+Replay resolves those values automatically. Asset history lookups still use the versioned
+content and diff references.
+
 Resolve any historical snapshot directly:
 
 ```python
