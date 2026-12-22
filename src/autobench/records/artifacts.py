@@ -8,6 +8,7 @@ from typing import Any, Protocol, runtime_checkable
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from autobench.errors import AutobenchError
+from autobench.values import RecordedValue
 
 
 class ArtifactSource(StrEnum):
@@ -38,9 +39,9 @@ class ArtifactRef(BaseModel):
     id: str
     name: str
     media_type: str | None = None
-    value: Any = None
+    value: RecordedValue = None
     span_id: str | None = None
-    tags: dict[str, Any] = Field(default_factory=dict)
+    tags: dict[str, RecordedValue] = Field(default_factory=dict)
     source: ArtifactSource = ArtifactSource.VALUE
     state: ArtifactState = ArtifactState.COMPLETE
     sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")

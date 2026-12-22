@@ -1,11 +1,11 @@
 from __future__ import annotations as _annotations
 
 from enum import StrEnum
-from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
 
 from autobench.metrics.semantics import DEFAULT_SEMANTIC_REGISTRY, SemanticRegistry, SemanticType
+from autobench.values import RecordedValue
 
 
 class ObservationKind(StrEnum):
@@ -49,14 +49,14 @@ class Observation(BaseModel):
     name: str
     kind: ObservationKind
     semantic_type: SemanticType | None = None
-    value: Any
+    value: RecordedValue
     value_omitted: bool = False
     unit: str | None = None
     direction: Direction | None = None
     role: ObservationRole | None = None
     span_id: str | None = None
     source: ObservationSource | str | None = None
-    tags: dict[str, Any] = Field(default_factory=dict)
+    tags: dict[str, RecordedValue] = Field(default_factory=dict)
     case_id: str | None = None
     variant_id: str | None = None
 

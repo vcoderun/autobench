@@ -8,21 +8,22 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from autobench.records.artifacts import ArtifactRef
+from autobench.values import RecordedValue
 
 
 class Case(BaseModel):
     id: str = Field(min_length=1)
-    input: Any = None
-    expected: Any = None
-    metadata: dict[str, Any] = Field(default_factory=dict)
+    input: RecordedValue = None
+    expected: RecordedValue = None
+    metadata: dict[str, RecordedValue] = Field(default_factory=dict)
     tags: list[str] = Field(default_factory=list)
     attachments: list[ArtifactRef] = Field(default_factory=list)
 
 
 class CaseDefaults(BaseModel):
-    input: Any = None
-    expected: Any = None
-    metadata: dict[str, Any] = Field(default_factory=dict)
+    input: RecordedValue = None
+    expected: RecordedValue = None
+    metadata: dict[str, RecordedValue] = Field(default_factory=dict)
     tags: list[str] = Field(default_factory=list)
     attachments: list[ArtifactRef] = Field(default_factory=list)
 

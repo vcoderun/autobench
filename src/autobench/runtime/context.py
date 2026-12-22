@@ -70,6 +70,7 @@ from autobench.tracking import (
     canonical_asset_hash,
     track,
 )
+from autobench.values import RecordedValue
 
 _RUN_CONTEXTS: WeakValueDictionary[str, RunContext] = WeakValueDictionary()
 _ARTIFACT_TRANSFER_SETTLE_SECONDS = 5.0
@@ -108,14 +109,14 @@ class SpanRecord(BaseModel):
     started_at: datetime
     ended_at: datetime | None = None
     duration_seconds: float | None = None
-    input: Any = None
-    output: Any = None
-    attributes: dict[str, Any] = Field(default_factory=dict)
-    usage: dict[str, Any] = Field(default_factory=dict)
+    input: RecordedValue = None
+    output: RecordedValue = None
+    attributes: dict[str, RecordedValue] = Field(default_factory=dict)
+    usage: dict[str, RecordedValue] = Field(default_factory=dict)
     observations: list[str] = Field(default_factory=list)
     artifacts: list[str] = Field(default_factory=list)
     error: ErrorRecord | None = None
-    tags: dict[str, Any] = Field(default_factory=dict)
+    tags: dict[str, RecordedValue] = Field(default_factory=dict)
 
 
 class CheckResult(BaseModel):
