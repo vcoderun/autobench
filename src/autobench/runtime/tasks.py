@@ -18,6 +18,7 @@ from autobench.protocol import EndReason
 from autobench.records.artifacts import ArtifactRef
 from autobench.runtime.context import RunContext, SpanRecord
 from autobench.runtime.instrumentation import reset_active_run_context, set_active_run_context
+from autobench.values import RecordedValue
 
 
 class TaskStatus(StrEnum):
@@ -29,7 +30,7 @@ class TaskStatus(StrEnum):
 
 
 class TaskResult(BaseModel):
-    output: Any = None
+    output: RecordedValue = None
     status: TaskStatus
     partial: bool = False
     end_reason: EndReason = EndReason.COMPLETED

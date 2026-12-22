@@ -28,6 +28,7 @@ from autobench.runtime.models import (
 )
 from autobench.runtime.tasks import TaskStatus
 from autobench.tracking import AssetUse, AssetVersion
+from autobench.values import RecordedValue
 
 RECORD_VERSION = 8
 """Version of run, experiment and summary records.
@@ -83,7 +84,7 @@ class RunRecord(VersionedRecord):
     partial: bool = False
     end_reason: EndReason = EndReason.COMPLETED
     case: Case
-    task_output: Any = None
+    task_output: RecordedValue = None
     observations: tuple[Observation, ...] = ()
     scores: tuple[ScoreRecord, ...] = ()
     spans: tuple[SpanRecord, ...] = ()

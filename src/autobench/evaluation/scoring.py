@@ -25,21 +25,22 @@ from autobench.metrics.observations import (
 from autobench.metrics.semantics import SemanticType
 from autobench.runtime.context import RunContext, SpanRecord
 from autobench.runtime.tasks import TaskResult
+from autobench.values import RecordedValue
 
 
 class ScoreRecord(BaseModel):
     name: str
     semantic_type: SemanticType
-    value: Any | None = None
+    value: RecordedValue = None
     unit: str | None = None
     direction: Direction | None = None
     role: ObservationRole | None = None
     optional: bool = False
-    actual_value: Any | None = None
-    expected_value: Any | None = None
+    actual_value: RecordedValue = None
+    expected_value: RecordedValue = None
     span_id: str | None = None
     error: ErrorRecord | None = None
-    tags: dict[str, Any] = Field(default_factory=dict)
+    tags: dict[str, RecordedValue] = Field(default_factory=dict)
 
     def to_observation(
         self,

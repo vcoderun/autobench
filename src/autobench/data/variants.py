@@ -5,11 +5,12 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from autobench.metrics.semantics import SemanticType
+from autobench.values import RecordedValue
 
 
 class FactorValue(BaseModel):
     name: str = Field(min_length=1)
-    value: Any
+    value: RecordedValue
     semantic_type: SemanticType | None = None
     optimize: bool = False
 

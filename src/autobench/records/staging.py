@@ -98,6 +98,7 @@ from autobench.runtime.models import (
 )
 from autobench.runtime.tasks import TaskStatus
 from autobench.tracking import AssetUse, AssetVersion, TrackingRegistry, track
+from autobench.values import RecordedValue
 
 STAGING_VERSION = 1
 STAGING_STATE_PATH = "staging.yaml"
@@ -207,7 +208,7 @@ class PartialRunSnapshot(BaseModel):
     captured_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     task_status: TaskStatus = TaskStatus.CANCELLED
     end_reason: EndReason = EndReason.CANCELLED
-    task_output: Any = None
+    task_output: RecordedValue = None
     observations: tuple[Observation, ...] = ()
     spans: tuple[SpanRecord, ...] = ()
     artifacts: tuple[ArtifactRef, ...] = ()
