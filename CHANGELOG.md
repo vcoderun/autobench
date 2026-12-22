@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1 - 2026-12-22
+
+- A run whose input, output, span or score holds bytes that are not UTF-8 no longer ends the
+  experiment. Such bytes are recorded as their `repr`; UTF-8 bytes are recorded as before.
+
 ## 0.7.0 - 2026-12-13
 
 - Record format 8 shares captured values across an experiment, reuses conversation prefixes,
