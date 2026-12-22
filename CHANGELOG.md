@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.2 - 2026-12-23
+
+- The Pydantic AI instrumentation supports Pydantic AI 2.82 and 2.83 too (`>=2.22,<2.84`), and CI
+  tests it on 2.83.0 as well.
+
 ## 0.7.1 - 2026-12-22
 
 - A run whose input, output, span or score holds bytes that are not UTF-8 no longer ends the
