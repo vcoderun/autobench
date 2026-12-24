@@ -1,10 +1,12 @@
-"""A run whose values hold bytes that are not UTF-8 is staged, published and replayed."""
+"""A run whose values have no JSON form (bytes that are not UTF-8, an object of any class) is
+staged, published and replayed."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
 from textwrap import dedent
+from typing import Any
 
 import pytest
 from pydantic import BaseModel
@@ -39,6 +41,16 @@ class Frame:
     pixels: bytes
 
 
+class Picture:
+    def __repr__(self) -> str:
+        return "<picture 40x30>"
+
+
+class Album(BaseModel):
+    title: str
+    cover: Any = None
+
+
 def test_bytes_that_are_not_utf8_are_written_as_their_repr() -> None:
     assert without_raw_bytes(PNG) == repr(PNG)
     assert without_raw_bytes(bytearray(PNG)) == repr(PNG)
@@ -66,6 +78,19 @@ def test_a_recorded_value_keeps_its_json_form_unless_it_cannot_be_written() -> N
     assert raw.model_dump()["output"] == {"image": PNG, "note": b"plain"}
 
 
+def test_an_object_of_any_class_is_written_as_its_repr() -> None:
+    output = {"found": Picture(), "raw": PNG, "album": Album(title="May", cover=Picture()), "n": 3}
+    result = TaskResult(status=TaskStatus.PASSED, output=output)
+
+    assert result.model_dump(mode="json")["output"] == {
+        "found": "<picture 40x30>",
+        "raw": repr(PNG),
+        "album": {"title": "May", "cover": "<picture 40x30>"},
+        "n": 3,
+    }
+    assert result.model_dump()["output"]["found"] is output["found"]
+
+
 def test_a_checkpoint_of_a_run_holding_raw_bytes_can_be_hashed() -> None:
     snapshot = PartialRunSnapshot(
         run_id="run_1",
@@ -81,42 +106,48 @@ def test_a_checkpoint_of_a_run_holding_raw_bytes_can_be_hashed() -> None:
     assert len(partial_snapshot_hash(snapshot)) == 64
 
 
-async def test_a_run_holding_raw_bytes_is_published_with_the_other_runs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("case_id", "made"),
+    [("raw_bytes", 'b"\\x89PNG\\r\\n\\x1a\\n"'), ("raw_object", "object()")],
+)
+async def test_a_run_holding_such_a_value_is_published_with_the_other_runs(
+    case_id: str, made: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    (tmp_path / "bytes_task.py").write_text(
+    (tmp_path / f"{case_id}_task.py").write_text(
         dedent(
             """
-            PNG = b"\\x89PNG\\r\\n\\x1a\\n"
+            IMAGE = MADE
 
 
             def run(ctx, case):
-                if case.id != "raw_bytes":
+                if not case.id.startswith("raw"):
                     return {"text": "plain"}
-                with ctx.span("render", input={"image": PNG}, attributes={"head": PNG}):
-                    pass
-                return {"image": PNG}
+                with ctx.span("render", input={"image": IMAGE}, attributes={"head": IMAGE}) as span:
+                    span.set_output(IMAGE)
+                return {"image": IMAGE}
             """
-        ).strip()
+        )
+        .strip()
+        .replace("MADE", made)
         + "\n",
         encoding="utf-8",
     )
     monkeypatch.syspath_prepend(str(tmp_path))
     spec = BenchmarkSpec(
-        benchmark=BenchmarkInfo(id="bytes_task"),
+        benchmark=BenchmarkInfo(id="value_task"),
         dataset=DatasetSpec(
-            cases=[Case(id="plain_first"), Case(id="raw_bytes"), Case(id="plain_last")]
+            cases=[Case(id="plain_first"), Case(id=case_id), Case(id="plain_last")]
         ),
-        task=TaskSpec(kind="python", target="bytes_task:run"),
+        task=TaskSpec(kind="python", target=f"{case_id}_task:run"),
         variants=[Variant(id="only")],
     )
     record = tmp_path / "record"
 
     result = await run_benchmark_spec(
-        spec, experiment_id="exp_bytes", concurrency_limit=1, recorder=FileRecorder(record)
+        spec, experiment_id="exp_value", concurrency_limit=1, recorder=FileRecorder(record)
     )
 
-    assert [run.case_id for run in result.runs] == ["plain_first", "raw_bytes", "plain_last"]
+    assert [run.case_id for run in result.runs] == ["plain_first", case_id, "plain_last"]
     assert all(run.task_result.status is TaskStatus.PASSED for run in result.runs)
     assert (record / "manifest.yaml").is_file()
     assert not (tmp_path / ".record.staging").exists()

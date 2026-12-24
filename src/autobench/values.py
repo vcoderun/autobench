@@ -1,9 +1,10 @@
 """Values a run records as they came: a task's output, a span's input, a tag.
 
-Such a value is typed `Any`, and a run is written as JSON in several places. Pydantic writes
-`bytes` as UTF-8 text, so bytes that are not UTF-8, such as an image a tool was called with,
-could not be written and the run could not be staged. `RecordedValue` writes those bytes as
-their `repr`, which is how a published record already shows them, and everything else as before.
+Such a value is typed `Any`, and a run is written as JSON in several places. Two kinds of value
+have no JSON form: bytes that are not UTF-8, such as an image a tool was called with, and an
+object of a class Pydantic does not know, such as the image an agent returned. The run could not
+be staged, and the experiment ended there. `RecordedValue` writes both as their `repr`, which is
+how a published record already shows them, and everything else as before.
 """
 
 from __future__ import annotations as _annotations
@@ -12,6 +13,7 @@ import dataclasses
 from typing import Annotated, Any
 
 from pydantic import BaseModel, SerializerFunctionWrapHandler, WrapSerializer
+from pydantic_core import PydanticSerializationError, to_jsonable_python
 
 
 def _is_text(data: bytes) -> bool:
@@ -45,8 +47,12 @@ def without_raw_bytes(value: Any) -> Any:
 def _write(value: Any, handler: SerializerFunctionWrapHandler) -> Any:
     try:
         return handler(value)
+    except (UnicodeDecodeError, PydanticSerializationError):
+        pass
+    try:
+        return to_jsonable_python(value, fallback=repr)
     except UnicodeDecodeError:
-        return handler(without_raw_bytes(value))
+        return to_jsonable_python(without_raw_bytes(value), fallback=repr)
 
 
 RecordedValue = Annotated[Any, WrapSerializer(_write, when_used="json")]

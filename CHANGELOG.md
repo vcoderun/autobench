@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A run whose input, output, span or score holds an object without a JSON form, such as the image an
+  agent returned, no longer ends the experiment. Such an object is recorded as its `repr`.
+
 ## 0.7.2 - 2026-12-23
 
 - The Pydantic AI instrumentation supports Pydantic AI 2.82 and 2.83 too (`>=2.22,<2.84`), and CI
