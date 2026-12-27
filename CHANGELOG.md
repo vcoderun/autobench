@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.7.3 - 2026-12-27
+
+- The Pydantic AI instrumentation supports Pydantic AI 2.84 too (`>=2.22,<2.85`), and CI tests it on
+  2.84.0 as well.
 - A run whose input, output, span or score holds an object without a JSON form, such as the image an
   agent returned, no longer ends the experiment. Such an object is recorded as its `repr`.
 
