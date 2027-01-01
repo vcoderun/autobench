@@ -88,7 +88,7 @@ rather than hand-authored benchmark telemetry.
 Instrumentation belongs to the named benchmark:
 
 ```yaml
-# yaml-language-server: $schema=schemas/0.7.3/benchmark_schema.json
+# yaml-language-server: $schema=schemas/0.7.4/benchmark_schema.json
 benchmark:
   support-agent:
     dataset:
